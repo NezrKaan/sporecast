@@ -2,19 +2,18 @@ import requests
 import json
 import pandas as pd
 
-url = "https://api.open-meteo.com/v1/forecast?latitude=50.865527&longitude=-0.101519&daily=temperature_2m_min,precipitation_sum,temperature_2m_max&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,et0_fao_evapotranspiration&models=ukmo_seamless&timezone=auto&past_days=14&forecast_days=3"
-get = requests.get (url)
-data = get.json()
+def get_location():
+    latitude = input("Enter your latitude: ")
+    longitude = input("Enter your longitude: ")
+    return latitude, longitude
 
-daily_data = data['daily']
-daily_dataframe = pd.DataFrame(daily_data)
-# print("---Daily-Data---")
-# print(daily_dataframe)
-
-hourly_data = data['hourly']
-hourly_dataframe = pd.DataFrame(hourly_data)
-# print("---Hourly-Data---")
-# print(hourly_dataframe)
+def get_weather_data(latitude, longitude):
+    url = f"https://api.open-meteo.com/v1/forecast?latitude={latitude}&longitude={longitude}&daily=temperature_2m_min,precipitation_sum,temperature_2m_max&hourly=temperature_2m,relative_humidity_2m,wind_speed_10m,et0_fao_evapotranspiration&models=ukmo_seamless&timezone=auto&past_days=14&forecast_days=3"
+    get = requests.get(url)
+    data = get.json()
+    daily_dataframe = pd.DataFrame(data['daily'])
+    hourly_dataframe = pd.DataFrame(data['hourly'])
+    return daily_dataframe, hourly_dataframe
 
 def clamp(x, low, high):
     return min(max(x, low), high)
@@ -39,7 +38,6 @@ def temp_score(daily_dataframe):
         avg_w2_min_temp = daily_dataframe.iloc[7:14] ['temperature_2m_min'].mean(skipna=True)
         temp_drop = avg_w1_min_temp - avg_w2_min_temp
         trigger = clamp(temp_drop / 3, 0, 1)
-
         distance = abs(avg_temp - 13)
         window = 1 - (distance / 5)
         window = clamp(window, 0, 1)
@@ -73,7 +71,7 @@ def final_score(daily_dataframe, hourly_dataframe):
     wind = wind_score(hourly_dataframe)
     humidity = humidity_score(hourly_dataframe)
     frost = check_frost(daily_dataframe)
-    
+
     conditions = (0.50 * temp) + (0.30 * humidity) + (0.20 * wind)
     final = water * frost * conditions * 100
     print(f"\nWater:    {water:.2f}")
@@ -85,5 +83,7 @@ def final_score(daily_dataframe, hourly_dataframe):
     return final
 
 print("\nhttps://github.com/NezrKaan\nhttps://nezrkaan.com\n")
-final_score(daily_dataframe, hourly_dataframe)
 
+latitude, longitude = get_location()
+daily_dataframe, hourly_dataframe = get_weather_data(latitude, longitude)
+final_score(daily_dataframe, hourly_dataframe)
